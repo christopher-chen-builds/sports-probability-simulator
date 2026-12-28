@@ -16,7 +16,7 @@
     system-ui,
     sans-serif;
   color: #111e34;
-  background: #f3f6fb;
+  background: #eef1f5;
   --blue: #2054e3;
   --ink: #111e34;
   --muted: #52647e;
@@ -1370,4 +1370,27 @@ main {
     font-size: 22px;
     white-space: normal;
   }
+}
+
+/* Match the navigation to the scoreboard, with a visible active sport. */
+header { background:var(--navy); color:#fff; border-bottom:0 }
+header nav button,header .plain { color:#cfdaef }
+header nav button { border-radius:0; border-bottom:3px solid transparent }
+header nav button[aria-pressed='true'],header nav button:hover,header .plain:hover {
+  color:white; background:#203456; border-color:#ffa875;
+}
+header button:focus-visible { outline-color:#ffcd93 }
+.brand,h1 button { font-family:Barlow,Manrope,sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:.012em }
+.brand { font-size:22px }
+h1 button { font-size:clamp(28px,3vw,42px) }
+h1 em { font-size:.68em }
+.panel,.board { border-radius:7px; box-shadow:none }
+.panel { border-color:#d0d9e4 }
+.column:first-child small { left:0; transform:none }
+.column:last-child small { left:auto; right:0; transform:none }
+.column i { border-radius:1px 1px 0 0 }
+@media(max-width:740px) {
+  .brand { font-size:18px }
+  h1 button { font-size:clamp(22px,6.2vw,30px); letter-spacing:0 }
+  header nav button { font-size:13px }
 }
