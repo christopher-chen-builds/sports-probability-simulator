@@ -1,10 +1,13 @@
 """Check the selected historical facts using independent arithmetic and source totals."""
 from fractions import Fraction as F
-import json, pathlib, re
-text = (pathlib.Path(__file__).resolve().parents[1] / 'src/data.ts').read_text()
+import json, pathlib, subprocess
+root = pathlib.Path(__file__).resolve().parents[1]
+# Read the typed records, but do all numerical checks here with independent formulas.
+data = json.loads(subprocess.check_output(
+    ['node', '--input-type=module', '-e',
+     "import * as data from './src/data.ts';console.log(JSON.stringify(data))"], cwd=root))
 def rows(sport):
-    block = text.split('export const ' + sport + ' = [')[1].split(']')[0]
-    result = json.loads('[' + re.sub(r'(\w+): ', r'"\1": ', block.strip().rstrip(',')) + ']')
+    result = data[sport]
     assert len(set(t['name'] for t in result)) == 4
     return result
 for t, (won, attempts) in zip(rows('tennis'), [(67,95),(59,101),(43,85),(46,82)]):

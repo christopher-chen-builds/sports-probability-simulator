@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="Change one play and explore the win probabilities in four seeded sports simulations by Christopher Chen."
+    />
+    <title>Sports Probability Simulator</title>
+    <link rel="icon" href="./mark.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="brand">
+          <img alt="" src="./mark.svg" width="36" height="36" />Sports Probability Simulator
+        </div>
+        <nav aria-label="Sport"></nav>
+        <button id="sources" class="plain"></button>
+      </div>
+    </header>
+    <main class="wrap" id="app"></main>
+    <footer class="wrap">
+      <span>Sports Probability Simulator · Christopher Chen</span
+      ><span>Historical inputs · Hypothetical situations</span>
+    </footer>
+    <dialog aria-labelledby="dialog-title"></dialog>
+    <div id="announcement" role="status" class="sr"></div>
+  </body>
+</html>
