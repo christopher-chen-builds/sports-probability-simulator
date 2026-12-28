@@ -51,8 +51,15 @@ export function advance(s: Baseball, hit: Hit, r: Random) {
     b = s.bases,
     bottom = p === s.home
   let runs = 0
-  if (hit === 'Out') s.outs++
-  else if (hit === 'Walk') {
+  if (hit === 'Out') {
+    // Separate strikeouts within the existing out bucket. Only balls in play
+    // can move runners, and a third out never earns advancement.
+    const t = teams[s.ids[p]]
+    if (++s.outs < 3 && b && r() < (1 - t.so / (t.ab - t.hits)) * 0.25) {
+      if (b & 4) runs++
+      s.bases = (b << 1) & 7
+    }
+  } else if (hit === 'Walk') {
     if (b === 7) runs++
     s.bases = (b | (b + 1)) & 7
   } else {
@@ -95,7 +102,13 @@ export function advance(s: Baseball, hit: Hit, r: Random) {
   }
 }
 export function appearance(s: Baseball, r: Random) {
-  const hit = contact(s.ids[s.turn], r)
+  const p = s.turn,
+    before = s.score[p],
+    bases = s.bases,
+    outs = s.outs
+  const hit = contact(s.ids[p], r)
   advance(s, hit, r)
-  return hit
+  const runs = s.score[p] - before
+  const outcome = hit === 'Out' && outs < 2 && bases !== s.bases ? 'Advancing out' : hit
+  return outcome + (runs ? ' · +' + runs : '')
 }

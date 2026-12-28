@@ -8,8 +8,8 @@ I built four sports simulations to explore how a single decision changes a game.
 
 | Capture | Alt text |
 | --- | --- |
-| [Desktop](desktop.png) | Boston trails Dallas by two with five seconds left. Choosing a three raises simulated win probability by 6.6 percentage points. |
-| [Phone](mobile.png) | A compact court and comparison show Boston’s 38.4% win probability with a three and controls for changing the shot. |
+| [Desktop](desktop.png) | Boston trails Dallas by two with five seconds left. Choosing a three raises simulated win probability by 4.4 percentage points. |
+| [Phone](mobile.png) | A compact court and comparison show Boston’s 39.1% win probability with a three and controls for changing the shot. |
 | [Share](share.png) | The four-sport simulator shows Boston’s final possession against Dallas and a seeded 10,000-game comparison. |
 | [Basketball](basketball.png) | New York is down six against Denver with three minutes left. An edited three-point share changes the final margin distribution. |
 | [Tennis](tennis.png) | Pegula serves to Sabalenka at 8–8 in a deciding tiebreak, with an adjustable second-serve success rate. |

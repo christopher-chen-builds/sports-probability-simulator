@@ -7,8 +7,8 @@ Selected facts retrieved and checked December 28, 2026. The [typed records](../s
 [StatMuse, 2023–24 NBA regular season](https://www.statmuse.com/nba/ask/possessions-per-game-nba-teams-2024) reports rounded per-game figures and estimated possessions over 82 games per team. The pairs are Boston–Dallas and New York–Denver. [NBA Rule 5](https://cdn.nba.com/manage/2026/01/Official-2025-26-NBA-Playing-Rules.pdf) describes regulation and overtime timing. The link points to a later rulebook with the same period lengths.
 
 - Two accuracy = (FGM − 3PM) / (FGA − 3PA). Three share = 3PA / FGA. Three accuracy = 3PM / 3PA.
-- Weight turnovers, field attempts and two-shot foul trips by TOV, FGA and FTA / 2. An offensive rebound continues the possession with probability ORB / (FGA − FGM) if enough time remains. Free throws use FTM / FTA. No separate second-chance points are added.
-- Use the mean pace of the two offenses. Possession seconds equal 1,440 / pace times a uniform factor from 0.55 to 1.45, rounded and truncated at the horn. The call affects only the first field attempt of this possession. Shot mix and accuracy adjustments affect the first listed team. Four 12-minute quarters can lead to eight five-minute overtimes.
+- Estimate possession-ending foul trips as possessions − FGA + ORB − TOV. Weight turnovers, field attempts and two-shot trips by TOV, FGA and that remainder. Assign leftover free throws to made baskets with probability (FTA − 2 × trips) / FGM. This is a bookkeeping assumption that reconciles aggregate attempts. It cannot identify actual foul sequences. An offensive rebound continues the possession with probability ORB / (FGA − FGM) if enough time remains. Free throws use FTM / FTA. No separate second-chance points are added.
+- Use the mean pace of the two offenses. Possession seconds equal 1,440 / (pace − 1) times a uniform factor from 0.55 to 1.45, rounded and truncated at the horn. The subtraction offsets about half a partial possession per quarter across both teams. The call affects only the first field attempt of this possession. Shot mix and accuracy adjustments affect the first listed team. Four 12-minute quarters can lead to eight five-minute overtimes.
 
 ## Tennis
 
@@ -33,7 +33,7 @@ A conversion gains the required distance plus zero to five yards. Failure turns 
 
 ## Baseball
 
-[MLB team hitting, 2024 regular season](https://www.mlb.com/stats/team/2024) supplies 162 games per club for the Yankees–Dodgers and Mets–Orioles pairs. Singles = hits − doubles − triples − home runs. Divide each event count by AB + BB. Outs = AB − hits, including strikeouts. This omits hit-by-pitch, sacrifices, errors, steals, double plays, park, pitchers and handedness.
+[MLB team hitting, 2024 regular season](https://www.mlb.com/stats/team/2024) supplies 162 games per club for the Yankees–Dodgers and Mets–Orioles pairs. Singles = hits − doubles − triples − home runs. Divide each event count by AB + BB. Outs = AB − hits, including strikeouts. On outs before the third out, runners move one base with probability 0.25 × (1 − SO / (AB − H)). Only non-strikeout outs can advance runners. The one-in-four rate is a scenario assumption, not a measured split. This omits hit-by-pitch, sacrifices, errors, steals, double plays, park, pitchers and handedness.
 
 A walk forces only connected runners. Conservative runners advance the hit length. Aggressive runners who would reach third try for home 72% of the time and succeed 88% of the time. Both teams use the chosen policy. Third outs clear the bases. The home side can skip its last turn or win on a walk-off. Each extra half starts with the [automatic runner](https://www.mlb.com/glossary/rules/designated-runner) at second. A tie after 18 innings is unresolved. Expected remaining runs count the batting team’s additional runs through the end of resolved games.
 
@@ -41,22 +41,24 @@ A walk forces only connected runners. Conservative runners advance the hit lengt
 
 Run `npm run calibrate` to repeat 10,000 games per original pair from the start, seed 2024, with the first team opening and the second team at home in baseball. Basketball uses the mean pace and observed mix. Baseball uses aggressive running. Differences use unrounded means. The football reference is an offensive scoring proxy of seven per offensive touchdown plus three per field goal.
 
-| Team | Observed or proxy | Simulated | Difference per game |
-| --- | ---: | ---: | ---: |
-| Boston | 120.60 | 119.26 | −1.34 |
-| Dallas | 117.90 | 113.97 | −3.93 |
-| New York | 112.80 | 109.78 | −3.02 |
-| Denver | 114.90 | 111.21 | −3.69 |
-| Yankees | 5.03 | 4.81 | −0.23 |
-| Dodgers | 5.20 | 4.66 | −0.54 |
-| Mets | 4.74 | 4.24 | −0.50 |
-| Orioles | 4.85 | 4.22 | −0.64 |
-| Kansas City | 22.53 | 20.52 | −2.01 |
-| Philadelphia | 26.76 | 23.83 | −2.93 |
-| Buffalo | 29.76 | 26.29 | −3.47 |
-| Baltimore | 29.41 | 25.64 | −3.77 |
+| Team | Season or proxy | Simulated | Difference per game | Matchup benchmark | Residual |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Boston | 120.60 | 122.44 | +1.84 | 122.01 | +0.43 |
+| Dallas | 117.90 | 117.02 | −0.88 | 116.55 | +0.47 |
+| New York | 112.80 | 114.03 | +1.23 | 113.70 | +0.32 |
+| Denver | 114.90 | 114.16 | −0.74 | 113.99 | +0.17 |
+| Yankees | 5.03 | 4.98 | −0.05 | 5.03 | −0.05 |
+| Dodgers | 5.20 | 4.84 | −0.36 | 5.20 | −0.36 |
+| Mets | 4.74 | 4.40 | −0.34 | 4.74 | −0.34 |
+| Orioles | 4.85 | 4.38 | −0.48 | 4.85 | −0.48 |
+| Kansas City | 22.53 | 20.52 | −2.01 | 19.85 | +0.67 |
+| Philadelphia | 26.76 | 23.83 | −2.93 | 23.12 | +0.72 |
+| Buffalo | 29.76 | 26.29 | −3.47 | 25.47 | +0.82 |
+| Baltimore | 29.41 | 25.64 | −3.77 | 24.91 | +0.73 |
 
-Scoring runs low in these examples. Shared pace, simplified foul trips and missing free-throw rebounds affect basketball. Baseball omits several ways to reach or advance. NFL matchups include an opposing defense and a clock. Season averages cover different schedules. Treat these as sensitivity experiments.
+The matchup benchmark scales basketball points by shared pace divided by team pace. Football averages the scoring proxy with the opposing defense’s corresponding allowance. Baseball keeps the season average because the model has no opposing pitching data. Residual equals simulated mean minus matchup benchmark.
+
+Clock rounding, overtime and foul assumptions affect basketball. Baseball still runs low, especially for the home teams, who sometimes skip the ninth. The drive clock and field position contribute to football’s remaining differences. Season schedules differ from fixed matchups. These checks measure internal consistency with selected inputs, not out-of-sample predictive accuracy.
 
 The worker uses a deterministic 32-bit generator with a separate stream per trial index. It caps each game at 3,000 events. Outcomes include ties and unresolved cases in the denominator. The margin chart groups the tails and excludes unresolved cases. A Wilson interval describes simulation noise for the selected win rate. It does not quantify the uncertainty of the difference or of historical inputs.
 

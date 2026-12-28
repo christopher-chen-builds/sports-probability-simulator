@@ -2,7 +2,7 @@
 
 Boston has the ball, trails by two and has five seconds left. Is a three worth the risk? Switch the shot call to compare two ways to finish the same game.
 
-![Boston trails Dallas 106–108 with five seconds left. The selected three produces a 38.4% win rate, up 6.6 percentage points from a two.](docs/desktop.png)
+![Boston trails Dallas 106–108 with five seconds left. The selected three produces a 39.1% win rate, up 4.4 percentage points from a two.](docs/desktop.png)
 
 ## Run locally
 
@@ -18,7 +18,7 @@ Open the loopback address printed by the preview command. The static site in `di
 
 ## Reproduce a result
 
-Choose **Basketball → Reset**. The hypothetical final possession uses the [2023–24 regular season](docs/sources.md), Boston on offense at 106–108, 0:05 left in Q4, seed 2024 and 10,000 trials. **Shoot 3** wins 3,843 games, compared with 3,181 for **Shoot 2**. The difference is 6.62 percentage points. The three’s 95% Wilson interval is 37.5–39.4%. That measures Monte Carlo noise only.
+Choose **Basketball → Reset**. The hypothetical final possession uses the [2023–24 regular season](docs/sources.md), Boston on offense at 106–108, 0:05 left in Q4, seed 2024 and 10,000 trials. **Shoot 3** wins 3,905 games, compared with 3,465 for **Shoot 2**. The difference is 4.40 percentage points. The three’s 95% Wilson interval is 38.1–40.0%. That measures Monte Carlo noise only.
 
 Select the matchup to change teams or swap sides. **Edit state** changes the scoreboard. **Adjust** changes the model. The seed button repeats a batch, while **Run again** increments the seed. Play one event or finish a game to open its score trace. Each sport keeps its own session until the page reloads.
 

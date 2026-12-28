@@ -75,7 +75,7 @@ page.on('response', (r) => {
 try {
   await page.goto(url + '?seed=bad&team=%3Cimg%3E#invalid')
   await ready()
-  assert.equal(await loc('.big').textContent(), '38.4%+6.6 pp')
+  assert.equal(await loc('.big').textContent(), '39.1%+4.4 pp')
   await page.evaluate(axe)
   await shot('desktop')
   await resize(390, 844)
@@ -116,6 +116,38 @@ try {
         await press('[data-pair="0"]')
         await ready()
       }
+      const initial = await loc('.big').textContent()
+      const rows = await loc('.comparison b').allTextContents()
+      assert.equal(rows.length, sport === 'football' ? 3 : 2)
+      assert(initial.startsWith(rows[0]))
+      assert.doesNotMatch(await loc('#app').textContent(), /undefined|NaN|Infinity/)
+      assert.match(
+        await loc('#compare .sub').textContent(),
+        {
+          basketball: /two ties/,
+          tennis: /Match point/,
+          football: /field goal/,
+          baseball: /from second/,
+        }[sport],
+      )
+      await press('#next')
+      if (await loc('#finish').count()) await press('#finish')
+      const finalScores = await loc('.score .team b').allTextContents()
+      const terminal = await loc('#result').textContent()
+      assert(terminal.includes(finalScores.join(' – ')))
+      assert.equal(await loc('.big').count(), 0)
+      assert.equal(await loc('#runner button').count(), 0)
+      const played = await loc('#trace ol').textContent()
+      await press('#replayGame')
+      assert.equal(await loc('#result').textContent(), terminal)
+      assert.equal(await loc('#trace ol').textContent(), played)
+      await press('#match')
+      assert.equal(await loc('#swap').count(), 0)
+      await page.keyboard.press('Escape')
+      await press('#back')
+      await ready()
+      assert.equal(await loc('.big').textContent(), initial)
+      console.log(sport, pair, 'decision rates', rows.join(' / '), 'final', finalScores.join('-'))
       await press('#sources')
       for (const href of await loc('dialog a').evaluateAll((links) => links.map((a) => a.href))) {
         assert.equal(new URL(href).protocol, 'https:')
@@ -123,6 +155,41 @@ try {
       }
       await layout('sources')
       await click('#close')
+    }
+    if (sport === 'basketball') {
+      const original = await loc('.big').textContent()
+      await press('#settings')
+      await press('dialog .primary')
+      await ready()
+      assert.equal(await loc('.big').textContent(), original)
+      await press('[data-choice="0"]')
+      await ready()
+      assert.equal(await loc('.big').textContent(), '34.7%-4.4 pp')
+      await press('#seed')
+      await loc('[name=seed]').fill('2')
+      await press('dialog .primary')
+      await ready()
+      await press('#next')
+      await ready()
+      assert.equal(await loc('.time').textContent(), 'OT 15:00')
+      assert.deepEqual(await loc('.team b').allTextContents(), ['108', '108'])
+      await press('#reset')
+      await ready()
+    }
+    if (sport === 'football') {
+      await press('#edit')
+      for (const [field, value] of Object.entries({ score0: 22, min: 0, sec: 1 }))
+        await loc('[name=' + field + ']').fill(String(value))
+      await press('dialog .primary')
+      await press('[data-choice="2"]')
+      await ready()
+      assert.match(await loc('.legend').textContent(), /Tie 100.0%/)
+      await press('#next')
+      assert.equal(await loc('#result h2').textContent(), 'Tie')
+      await press('#replayGame')
+      assert.equal(await loc('#result h2').textContent(), 'Tie')
+      await press('#reset')
+      await ready()
     }
     await press('#match')
     await press('#swap')
@@ -264,7 +331,7 @@ try {
   await press('#run')
   await press('#reset')
   await ready()
-  assert.equal(await loc('.big').textContent(), '38.4%+6.6 pp')
+  assert.equal(await loc('.big').textContent(), '39.1%+4.4 pp')
   await resize(640, 900)
   await page.evaluate(() => (document.body.style.zoom = '200%'))
   await layout('200% zoom')

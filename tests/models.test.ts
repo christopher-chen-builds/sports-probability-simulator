@@ -1,3 +1,6 @@
+import { basketball } from '../src/data.ts'
+import { options, selection } from '../src/engine.ts'
+import { guidance } from '../src/notes.ts'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { random } from '../src/core.ts'
@@ -110,7 +113,7 @@ test('quarter clock, rebound continuation within one possession, five-minute OT'
   assert.equal(hoops[0].share, 42.5 / 90.2)
   assert(Math.abs(hoops[0].two - 27.4 / 47.7) < 1e-9)
   assert(batch({ ...t, accuracy: 0.85 }).counts[0] > batch({ ...t, accuracy: 0.15 }).counts[0])
-  assert.deepEqual(batch(t, 10000).counts, [3843, 6157, 0, 0])
+  assert.deepEqual(batch(t, 10000).counts, [3905, 6095, 0, 0])
 })
 test('fourth down, punt, missed kick, halftime reset and tied regulation', () => {
   const s = field(0, 1)
@@ -229,4 +232,75 @@ test('extreme kick and fourth-and-goal remain legal', () => {
   drive(t, () => 0)
   assert.equal(t.score[0], 27)
   assert.equal(t.turn, 1)
+})
+test('basketball possession and free-throw budgets recover the reported averages', () => {
+  for (const [id, t] of basketball.entries()) {
+    const h = hoops[id],
+      plays = t.poss + t.orb
+    const trips = plays * h.foul
+    assert(h.bonus >= 0 && h.bonus <= 1)
+    assert(Math.abs(trips + t.fga + t.tov - t.orb - t.poss) < 1e-9)
+    assert(Math.abs(2 * trips + t.fg * h.bonus - t.fta) < 1e-9)
+    const expected = 2 * (t.fg - t.three) + 3 * t.three + (2 * trips + t.fg * h.bonus) * h.ft
+    assert(Math.abs(expected - t.ppg) < 0.21)
+  }
+  const s = arena(0, 1)
+  s.play = 'two'
+  assert.match(possession(s, seq(0.5, 0.9, 0, 0, 0)), /free throw/)
+  assert.deepEqual(s.score, [109, 108])
+  assert.equal(s.result, 0)
+})
+test('advancing outs can bring a runner home, never on the third out', () => {
+  const s = diamond(0, 1)
+  s.bases = 5
+  s.turn = s.home
+  advance(s, 'Out', () => 0)
+  assert.equal(s.result, s.home)
+  assert.equal(s.score[s.home], 4)
+  const third = diamond(0, 2)
+  advance(third, 'Out', () => 0)
+  assert.deepEqual(third.score, [3, 3])
+  assert.equal(third.bases, 0)
+  const still = diamond(0, 3)
+  advance(still, 'Out', () => 0.95)
+  assert.equal(still.bases, 7)
+  assert.equal(still.outs, 1)
+})
+test('both presets per sport agree on first trial, selection and step-to-final replay', () => {
+  for (const init of Object.values(start))
+    for (const pair of [0, 1]) {
+      const s = init(pair, 1),
+        cases = options(s)
+      assert.deepEqual(cases[selection(s)][1], s)
+      assert.match(guidance(s), /\w/)
+      for (const [, c] of cases) {
+        const replay = copy(c),
+          r = random(2024)
+        step(replay, r)
+        finish(replay, r)
+        const out = batch(c, 1)
+        assert.equal(out.counts[replay.result], 1)
+        assert.deepEqual(out.sum, replay.score)
+        assert.deepEqual(c.score, s.score)
+      }
+    }
+})
+test('no forced winner in tied regulation, final overtime or the last extra inning', () => {
+  const f = field(0, 1)
+  f.score = [22, 22]
+  f.time = 1
+  f.play = 'punt'
+  assert.deepEqual(batch(f, 20).counts, [0, 0, 20, 0])
+  const b = arena(0, 1)
+  b.score = [10, 10]
+  b.period = 12
+  b.time = 1
+  possession(b, () => 0)
+  assert.equal(b.result, 3)
+  const m = diamond(1, 1)
+  m.inning = 18
+  m.turn = m.home
+  m.outs = 2
+  advance(m, 'Out', () => 0)
+  assert.equal(m.result, 3)
 })

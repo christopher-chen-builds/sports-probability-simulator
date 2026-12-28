@@ -11,7 +11,9 @@ export interface Basketball extends Common {
   play: 'two' | 'three' | 'mix'
 }
 export const hoops = teams.map((t) => {
-  const trips = t.fta / 2,
+  // One team possession ends in a turnover, a non-rebounded shot or a foul trip.
+  // Match that budget before assigning non-possession-ending free throws.
+  const trips = t.poss - t.fga + t.orb - t.tov,
     plays = t.fga + t.tov + trips
   return {
     two: (t.fg - t.three) / (t.fga - t.threeA),
@@ -20,6 +22,7 @@ export const hoops = teams.map((t) => {
     turnover: t.tov / plays,
     foul: trips / plays,
     ft: t.ft / t.fta,
+    bonus: (t.fta - 2 * trips) / t.fg,
     rebound: t.orb / (t.fga - t.fg),
   }
 })
@@ -56,8 +59,10 @@ export function possession(s: Basketball, r: Random) {
   const p = s.turn,
     h = hoops[s.ids[p]],
     before = s.score[p]
-  // One clock draw per completed possession. Rebounds use the remaining time.
-  const seconds = Math.min(s.time, Math.round((1440 / s.pace) * (0.55 + 0.9 * r())))
+  // Four truncated end-of-quarter possessions add roughly two full plays
+  // across both teams. Subtract one per side from the clock target.
+  // Rebounds stay inside the same possession.
+  const seconds = Math.min(s.time, Math.round((1440 / (s.pace - 1)) * (0.55 + 0.9 * r())))
   let text = 'Turnover'
   for (let k = 0; k < 30; k++) {
     const event = r()
@@ -75,6 +80,11 @@ export function possession(s: Basketball, r: Random) {
     text = (k ? 'Second chance · ' : '') + (made ? 'Made ' : 'Missed ') + (three ? 'three' : 'two')
     if (made) {
       s.score[p] += three ? 3 : 2
+      if (r() < h.bonus) {
+        const bonus = r() < h.ft
+        s.score[p] += Number(bonus)
+        text += bonus ? ' + free throw' : ' + missed free throw'
+      }
       break
     }
     if (r() >= h.rebound || seconds <= 2 * (k + 1)) break

@@ -17,7 +17,7 @@ import { breaker, deciding, target } from './tennis.ts'
 import { chances } from './football.ts'
 import { icon } from './icons.ts'
 import { surface } from './surface.ts'
-import { label, name, season, note, sources, percent } from './notes.ts'
+import { label, name, season, note, sources, percent, guidance } from './notes.ts'
 
 const sports: Sport[] = ['basketball', 'tennis', 'football', 'baseball']
 const titles = ['Basketball', 'Tennis', 'Football', 'Baseball']
@@ -65,7 +65,8 @@ const app = $('#app'),
 const fmt = (n: number) => n.toLocaleString('en-US')
 const pad = (n: number) => String(n).padStart(2, '0')
 const clock = (n: number) => Math.floor(n / 60) + ':' + pad(n % 60)
-const score = (s: State, i: number) => (s.sport === 'tennis' ? s.games[i] : s.score[i])
+const score = (s: State, i: number) =>
+  s.sport === 'tennis' && s.result === -1 ? s.games[i] : s.score[i]
 function point(s: Extract<State, { sport: 'tennis' }>, i: number) {
   return breaker(s) ? s.points[i] : ['0', '15', '30', '40', 'AD'][s.points[i]]
 }
@@ -136,9 +137,9 @@ function board(s: State) {
   const side = (i: number) =>
     `<div class="team t${i}"><span>${dot(i)}${name(s, i)}</span><b>${score(s, i)}</b></div>`
   return `<section class="board" aria-label="Game state">
-  <div class="score">${side(0)}<div class="time"><small>${period(s)}</small><strong>${s.result === -1 ? detail(s) : s.result === 2 ? 'Tie' : '—'}</strong></div>${side(1)}</div>
+  <div class="score">${side(0)}<div class="time"><small>${period(s)}</small><strong>${s.result === -1 ? detail(s) : s.result === 2 ? 'Tie' : s.sport === 'tennis' ? 'Sets' : s.result === 3 ? '—' : s.sport === 'baseball' ? 'Runs' : '0:00'}</strong></div>${side(1)}</div>
   ${surface(s, context(s))}
-  <div class="boardFoot"><span>${dot(s.turn)}${context(s)}</span><div>
+  <div class="boardFoot"><span>${dot(s.result === -1 ? s.turn : s.result)}${context(s)}</span><div>
   ${s.result === -1 ? button('next', 'Next ' + nextLabel(s), 'next') + button('finish', 'Finish ' + (s.sport === 'tennis' ? 'match' : 'game'), 'fast') : button('replayGame', 'Replay seed', 'reset') + button('back', 'Back to start', 'reset')}
   </div></div></section>`
 }
@@ -186,7 +187,7 @@ function pick() {
 function result() {
   const { s, idx, list, current: t, ref, p, q, delta } = pick()
   if (s.result !== -1)
-    return `<h2>${detail(s)}</h2><p>${name(s, 0)} ${s.score[0]} – ${s.score[1]} ${name(s, 1)}</p><p>Simulated final · Seed ${a.seed}</p>`
+    return `<h2>${detail(s)}</h2><p>${name(s, 0)} ${s.score[0]} – ${s.score[1]} ${name(s, 1)}</p><p>${s.result === 3 ? 'No winner at the simulation limit' : s.sport === 'tennis' ? 'Sets won · Last set ' + s.games.join('–') : s.sport === 'football' ? 'End of regulation' : 'Simulated final'} · Seed ${a.seed}</p>`
   if (!t?.n)
     return (
       '<div class="loading">' +
@@ -194,6 +195,8 @@ function result() {
       '</div>'
     )
   const shares = t.counts.map((n) => n / t.n)
+  // For a two-outcome split, put any rounding remainder on the other side.
+  if (!t.counts[2] && !t.counts[3]) shares[1] = 1 - Math.round(shares[0] * 1000) / 1000
   const who = [name(s, 0), name(s, 1), 'Tie', 'Unresolved']
   const diff = Math.abs(delta).toFixed(1),
     direction = delta >= 0 ? 'rise' : 'drop'
@@ -276,13 +279,13 @@ function distribution() {
 function compare() {
   const { s, list, idx, current: t } = pick()
   if (!t?.n) return ''
-  let extra = note(s)
+  let extra = guidance(s)
   if (s.sport === 'football' && s.fourth) {
     const c = chances(s)
-    extra = `Estimated conversion ${percent(c.go)} · ${117 - s.yard} yd kick ${percent(c.kick)} · regulation only`
+    extra = `${extra} Convert ${percent(c.go)} · ${117 - s.yard} yd kick ${percent(c.kick)}.`
   }
   if (s.sport === 'baseball')
-    extra = `${name(s, s.turn)} expected remaining runs · ${(t.runs / Math.max(1, t.n - t.counts[3])).toFixed(2)}`
+    extra = `${extra} ${name(s, s.turn)} expected remaining runs · ${t.n > t.counts[3] ? (t.runs / (t.n - t.counts[3])).toFixed(2) : 'unresolved'}`
   return `<div class="row"><h3>${icon('swap')}Scenario comparison</h3><span>${name(s, 0)} wins</span></div>
   <div class="comparisons">${list
     .map(([l], i) => {
@@ -415,7 +418,15 @@ function play(all: boolean, replay: State[] = []) {
     a.choices.push({ ...s })
     const p = s.turn,
       stamp = period(s) + ' · ' + detail(s)
-    const text = step(s, a.r)
+    const gamesBefore = s.sport === 'tennis' ? [...s.games] : []
+    const setsBefore = [...s.score]
+    let text = step(s, a.r)
+    if (s.sport === 'tennis' && s.score[0] + s.score[1] > setsBefore[0] + setsBefore[1]) {
+      // A tiebreak's last server need not be its winner.
+      const won = s.score[0] > setsBefore[0] ? 0 : 1
+      gamesBefore[won]++
+      text += ' · set ' + gamesBefore.join('–')
+    }
     a.trace.push(
       `<li><span>${stamp}</span><b>${s.sport === 'tennis' ? '' : name(s, p) + ' · '}${text}</b><span>${s.score.join('–')}${s.sport === 'tennis' ? ' sets · ' + s.games.join('–') + ' games · ' + detail(s) : ''}</span></li>`,
     )
@@ -460,7 +471,7 @@ function match() {
   show(
     'Choose matchup',
     `<div class="preset">${[0, 1].map((i) => `<button type="button" data-pair="${i}">${all[2 * i]} vs ${all[2 * i + 1]}${icon('arrow')}</button>`).join('')}</div>
-  ${button('swap', 'Swap sides', 'swap', 'text')}<p>Swapping reverses the scoreboard and restores observed shooting or serve rates.</p>
+  ${s.result === -1 ? button('swap', 'Swap sides', 'swap', 'text') + '<p>Swapping reverses the scoreboard and restores observed shooting or serve rates.</p>' : '<p>Go back to the start to swap sides and replay this situation.</p>'}
   ${team ? `<h3>Custom matchup</h3><div class="fields">${select('a', 'First side', all, s.ids[0]) + select('b', 'Second side', all, s.ids[1])}</div>` : ''}`,
     team
       ? (v) => {
@@ -471,10 +482,10 @@ function match() {
       : undefined,
     'Load matchup',
   )
-  $('#swap').setAttribute('type', 'button')
+  if (s.result === -1) $('#swap').setAttribute('type', 'button')
 }
 function edit(fourth = false) {
-  const s = structuredClone(a.state),
+  const s = structuredClone(a.state.result === -1 ? a.state : (a.origin ?? a.state)),
     names = [name(s, 0), name(s, 1)]
   s.result = -1
   if (s.sport === 'tennis' && s.score.includes(target(s))) {
@@ -599,16 +610,18 @@ function adjust() {
   }
   show('Adjust model', `<p>${help}</p><div class="fields">${fields}</div>`, (v) => {
     if (s.sport === 'basketball') {
-      s.share = v('share') / 100
-      s.accuracy = v('accuracy') / 100
-      s.pace = v('pace')
+      // Opening and accepting a rounded editor must preserve exact source values.
+      if (v('share') !== +(s.share * 100).toFixed(2)) s.share = v('share') / 100
+      if (v('accuracy') !== +(s.accuracy * 100).toFixed(2)) s.accuracy = v('accuracy') / 100
+      if (v('pace') !== +s.pace.toFixed(3)) s.pace = v('pace')
     }
-    if (s.sport === 'tennis') s.second = v('second') / 100
+    if (s.sport === 'tennis' && v('second') !== +(s.second * 100).toFixed(2))
+      s.second = v('second') / 100
     if (s.sport === 'football') s.slope = v('slope')
     if (s.sport === 'baseball') s.aggressive = !!v('strategy')
     if (!valid(s)) return 'Check the highlighted inputs.'
     a.state = s
-    a.edited = true
+    a.edited = s.sport === 'basketball' ? options(s).some(([l]) => l === 'Observed') : true
     fresh()
     refresh()
   })
@@ -720,6 +733,7 @@ document.addEventListener('click', (e) => {
       match()
       break
     case 'swap':
+      if (s.result !== -1) break
       dialog.close()
       swap(s)
       a.edited = false
