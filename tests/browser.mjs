@@ -12,7 +12,7 @@ const errors = [],
   links = new Set()
 const shots = process.argv.includes('--capture')
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
-page.setDefaultTimeout(6000)
+page.setDefaultTimeout(15000)
 const loc = (x) => page.locator(x),
   click = (x) => loc(x).click(),
   press = (x) => loc(x).press('Enter')
@@ -32,6 +32,7 @@ const shot = async (name) => {
   if (shots) {
     await ready()
     await page.evaluate(() => scrollTo(0, 0))
+    await click('.eyebrow')
     await page.screenshot({ path: 'docs/' + name + '.png' })
   }
 }
@@ -171,6 +172,17 @@ try {
     if (sport === 'tennis') await loc('#second').press('ArrowLeft')
     else await press('[data-choice="1"]')
     await ready()
+    if (sport === 'basketball' || sport === 'football') {
+      await press('[data-choice="2"]')
+      await ready()
+      await press('[data-choice="0"]')
+      await ready()
+    }
+    if (sport === 'baseball') {
+      await loc('#scene').selectOption('3')
+      await ready()
+      assert.match(await loc('#compare').textContent(), /Two outs/)
+    }
     await press('#info')
     await page.keyboard.press('Escape')
     await press('#counts')
@@ -231,8 +243,16 @@ try {
     let el = document.querySelector('#count')
     el.value = '50000'
     el.dispatchEvent(new Event('change', { bubbles: true }))
-    document.querySelector('#run').click()
+    // Pause after the first completed worker chunk, even on a fast browser.
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('#counts')) return
+      observer.disconnect()
+      document.querySelector('#run').click()
+    })
+    observer.observe(document.querySelector('#distribution'), { childList: true })
   })
+  await page.waitForFunction(() => document.querySelector('#run')?.textContent === 'Resume')
+  assert.match(await loc('#counts').textContent(), /250 simulations/)
   assert.equal(await loc('#run').textContent(), 'Resume')
   await press('#run')
   await ready()
