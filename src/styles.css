@@ -1455,6 +1455,5 @@ fieldset input {
   .meta button, .row.sub button { font-size:13px }
 }
 @container(max-width:365px) {
-  .column small { font-size:11px }
   .margin-reader { gap:5px }
 }
