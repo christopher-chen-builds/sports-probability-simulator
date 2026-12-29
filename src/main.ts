@@ -198,12 +198,18 @@ function result() {
   // For a two-outcome split, put any rounding remainder on the other side.
   if (!t.counts[2] && !t.counts[3]) shares[1] = 1 - Math.round(shares[0] * 1000) / 1000
   const who = [name(s, 0), name(s, 1), 'Tie', 'Unresolved']
+  const order = [0, 2, 1, 3].filter((i) => i < 2 || (i === 2 && s.sport === 'football') || t.counts[i])
+  const shareLabel = (i: number) =>
+    i === 3 && shares[i] > 0 && shares[i] < 0.0005 ? '&lt;0.1%' : percent(shares[i])
   const diff = Math.abs(delta).toFixed(1),
     direction = delta >= 0 ? 'rise' : 'drop'
   const vs = list.length > 1
-  const tag = vs
-    ? `<span class="delta ${direction}">${icon(direction, 17)}${delta > 0 ? '+' : ''}${delta.toFixed(1)} pp</span>`
-    : ''
+  const tag =
+    vs && diff === '0.0'
+      ? '<span class="delta neutral">' + (delta === 0 ? '0.0' : '&lt;0.1') + ' pp</span>'
+      : vs
+        ? `<span class="delta ${direction}">${icon(direction, 17)}${delta > 0 ? '+' : ''}${delta.toFixed(1)} pp</span>`
+        : ''
   const moves: Record<string, string> = {
     'Shoot 3': 'Shooting a three',
     'Shoot 2': 'Shooting a two',
@@ -221,19 +227,20 @@ function result() {
     alt = moves[list[ref][0]]?.toLowerCase()
   const possessive = s.sport === 'baseball' ? 'the ' + who[0] + '’' : who[0] + '’s'
   const insight =
-    s.sport === 'baseball' && list.length === 3
-      ? `With ${s.outs === 0 ? 'no outs' : s.outs === 1 ? 'one out' : 'two outs'}, the ${who[0]} win <b>${diff} pp ${delta >= 0 ? 'more' : 'less'} often</b> than with ${list[ref][0].toLowerCase()} (${percent(q)}).`
-      : vs
-        ? delta === 0
-          ? 'Both scenarios give ' + who[0] + ' the same win probability in this batch.'
-          : `${action} ${delta >= 0 ? 'raises' : 'lowers'} ${possessive} win chance by <b>${diff} pp</b> vs. ${alt} (${percent(q)}).`
-        : 'Set up fourth down to compare going for it, kicking and punting.'
+    vs && diff === '0.0'
+      ? delta === 0
+        ? 'Both scenarios give ' + who[0] + ' the same win probability in this batch.'
+        : 'These scenarios differ by less than 0.1 percentage point in this batch.'
+      : s.sport === 'baseball' && list.length === 3
+        ? `With ${s.outs === 0 ? 'no outs' : s.outs === 1 ? 'one out' : 'two outs'}, the ${who[0]} win <b>${diff} pp ${delta >= 0 ? 'more' : 'less'} often</b> than with ${list[ref][0].toLowerCase()} (${percent(q)}).`
+        : vs
+          ? `${action} ${delta >= 0 ? 'raises' : 'lowers'} ${possessive} win chance by <b>${diff} pp</b> vs. ${alt} (${percent(q)}).`
+          : 'Set up fourth down to compare going for it, kicking and punting.'
   return `<div class="row"><h2>${who[0]} win probability</h2><button class="plain mini" id="info" aria-label="Explain probability and sampling uncertainty">${icon('info', 18)}</button></div>
   <div class="big">${percent(p)}${tag}</div>
-  <div class="split" role="img" aria-label="${shares.map((v, i) => who[i] + ' ' + percent(v)).join(', ')}">${shares.map((v, i) => `<div class="c${i}" style="width:${v * 100}%"></div>`).join('')}</div>
-  <div class="legend">${[0, 2, 1]
-    .filter((j) => j !== 2 || s.sport === 'football')
-    .map((i) => `<span>${dot(i)}${who[i]} <b>${percent(shares[i])}</b></span>`)
+  <div class="split" role="img" aria-label="${order.map((i) => who[i] + ' ' + shareLabel(i)).join(', ')}">${order.map((i) => `<div class="c${i}" style="width:${(100 * t.counts[i]) / t.n}%"></div>`).join('')}</div>
+  <div class="legend">${order
+    .map((i) => `<span>${dot(i)}${who[i]} <b>${shareLabel(i)}</b></span>`)
     .join('')}</div>
   <p class="insight">${insight}</p>`
 }
@@ -261,12 +268,23 @@ function distribution() {
   const bins = Array.from({ length: 2 * max + 1 }, () => 0)
   for (const [m, n] of Object.entries(t.margin)) bins[Math.max(0, Math.min(max * 2, +m + max))] += n
   const peak = Math.max(...bins, 1)
+  const selected = bins.indexOf(Math.max(...bins))
+  const readout = (j: number) => {
+    const n = bins[j]
+    const rate = n && n / t.n < 0.0005 ? '&lt;0.1%' : percent(n / t.n)
+    return `${labelFor(j)} · ${fmt(n)} of ${fmt(t.n)} (${rate})`
+  }
   const labelFor = (j: number) =>
     (j === 0 ? '≤ ' : j === max * 2 ? '≥ ' : '') + (j > max ? '+' : '') + (j - max)
+  const reader = `<div class="margin-reader" role="group" aria-label="Explore final margins">
+    <button type="button" data-move="-1" aria-label="Previous margin">${icon('arrow', 16)}</button>
+    <output aria-label="Selected margin">${readout(selected)}</output>
+    <button type="button" data-move="1" aria-label="Next margin">${icon('arrow', 16)}</button>
+  </div>`
   const bars = bins
     .map(
       (n, j) =>
-        `<span class="column"><i class="c${j > max ? 0 : j === max ? 2 : 1}" style="height:${(100 * n) / peak}%" title="${labelFor(j)} · ${fmt(n)}"></i><small>${j === 0 || j === max || j === max * 2 || max <= 6 || Math.abs(j - max) % (max === 14 ? 7 : 4) === 0 ? labelFor(j) : ''}</small></span>`,
+        `<span class="column" data-summary="${readout(j)}" data-selected="${j === selected}"><i class="c${j > max ? 0 : j === max ? 2 : 1}" style="height:${(100 * n) / peak}%" title="${labelFor(j)} · ${fmt(n)}"></i><small class="${max === 6 && [2, 4, 5].includes(Math.abs(j - max)) ? 'minor' : ''}">${j === 0 || j === max || j === max * 2 || max <= 6 || Math.abs(j - max) % (max === 14 ? 7 : 4) === 0 ? labelFor(j) : ''}</small></span>`,
     )
     .join('')
   return `<div class="row"><h3>${icon('chart')}Final margin</h3><span>${name(s, 0)} · ${unit[s.sport]}s</span></div>
@@ -274,8 +292,31 @@ function distribution() {
     .map((n, j) => (n ? labelFor(j) + ' margin in ' + n + ' games' : ''))
     .filter(Boolean)
     .join(', ')}">${bars}</div>
+  ${reader}
   <div class="row sub"><button id="counts" class="text">${fmt(t.n)} simulations ${icon('arrow', 14)}</button><span>${t.counts[3]} unresolved (${((100 * t.counts[3]) / t.n).toFixed(2)}%)</span></div>`
 }
+function inspectMargin(column: HTMLElement | null, move: number) {
+  const bars = [...document.querySelectorAll<HTMLElement>('.hist .column')]
+  const current = bars.findIndex((bar) => bar.dataset.selected === 'true')
+  if (current === -1) return
+  const next = column ?? bars[(current + move + bars.length) % bars.length]
+  bars[current].dataset.selected = 'false'
+  next.dataset.selected = 'true'
+  $('.margin-reader output').textContent = next.dataset.summary!
+}
+app.addEventListener('click', (e) => {
+  const target = e.target as Element
+  const column = target.closest<HTMLElement>('.hist .column')
+  const control = target.closest<HTMLElement>('.margin-reader [data-move]')
+  if (column || control) inspectMargin(column, Number(control?.dataset.move ?? 0))
+})
+app.addEventListener('keydown', (e) => {
+  if (!(e.target as Element).closest('.margin-reader')) return
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault()
+    inspectMargin(null, e.key === 'ArrowLeft' ? -1 : 1)
+  }
+})
 function compare() {
   const { s, list, idx, current: t } = pick()
   if (!t?.n) return ''
@@ -720,12 +761,19 @@ document.addEventListener('click', (e) => {
     case 'sources':
       show('Sources & model', sources(s))
       break
-    case 'info':
+    case 'info': {
+      const { current, baseline, list, idx, ref } = pick()
+      const comparison =
+        idx === ref
+          ? ''
+          : `<p>${list[idx][0]} · ${fmt(current.counts[0])} wins<br>${list[ref][0]} · ${fmt(baseline.counts[0])} wins</p>
+        <p>The difference uses the exact counts before rounding. ${fmt(Math.abs(current.counts[0] - baseline.counts[0]))} wins out of ${fmt(current.n)} trials separate these scenarios.</p>`
       show(
         'Win probability',
-        `<p>Wins for ${name(s, 0)} divided by all simulations, including ties and unresolved games. The change is in percentage points (pp). The 95% Wilson interval estimates sampling error for the selected strategy. It does not include model uncertainty.</p><p>${note(s)}</p>`,
+        `${comparison}<p>Wins for ${name(s, 0)} divided by all simulations, including ties and unresolved games. The change is in percentage points (pp). The 95% Wilson interval estimates sampling error for the selected strategy. It does not include model uncertainty.</p><p>${note(s)}</p>`,
       )
       break
+    }
     case 'close':
       dialog.close()
       break
@@ -797,7 +845,7 @@ app.addEventListener('input', (e) => {
   if (input.id === 'second' && a.state.sport === 'tennis') {
     a.state.second = input.valueAsNumber / 100
     a.edited = true
-    $('output').textContent = percent(a.state.second)
+    $('output[for=second]').textContent = percent(a.state.second)
     run()
   }
 })

@@ -120,6 +120,48 @@ try {
       const rows = await loc('.comparison b').allTextContents()
       assert.equal(rows.length, sport === 'football' ? 3 : 2)
       assert(initial.startsWith(rows[0]))
+      // Narrow charts must remain readable without hover. Inspect every matchup
+      // at both phone widths and exercise the visible selection, not SVG geometry.
+      for (const width of [320, 390]) {
+        await resize(width, 844)
+        const axis = await loc('.column small').evaluateAll((elements) =>
+          elements
+            .filter((e) => e.textContent && e.offsetWidth)
+            .map((e) => {
+              const r = e.getBoundingClientRect()
+              return { left: r.left, right: r.right, px: parseFloat(getComputedStyle(e).fontSize) }
+            }),
+        )
+        assert(axis.length >= 5)
+        assert(
+          axis.every(
+            (l, i) =>
+              l.px >= 12 && l.left >= 0 && l.right <= width && (!i || l.left - axis[i - 1].right >= 4),
+          ),
+        )
+      }
+      const readout = loc('.margin-reader output')
+      const peak = await readout.innerText()
+      assert.match(peak, /of 10,000/)
+      if (sport === 'basketball' && !pair) assert.match(peak, /^-2 · 5,635 /)
+      await click('[data-move="1"]')
+      assert.notEqual(await readout.innerText(), peak)
+      await loc('[data-move="1"]').press('ArrowLeft')
+      assert.equal(await readout.innerText(), peak)
+      await loc('.column').first().click()
+      assert.match(await readout.innerText(), /^≤ /)
+      await click('[data-move="-1"]')
+      assert.match(await readout.innerText(), /^≥ /)
+      if (sport === 'baseball' && pair)
+        assert.match(await loc('.legend').innerText(), /Unresolved\s*<0.1%/)
+      if (sport === 'football' && pair) {
+        await press('#info')
+        const info = await loc('dialog').innerText()
+        assert.match(info, /5,176 wins/)
+        assert.match(info, /4,232 wins/)
+        assert.match(info, /944 wins/)
+        await page.keyboard.press('Escape')
+      }
       assert.doesNotMatch(await loc('#app').textContent(), /undefined|NaN|Infinity/)
       assert.match(
         await loc('#compare .sub').textContent(),
