@@ -116,6 +116,10 @@ try {
         await press('[data-pair="0"]')
         await ready()
       }
+      for (const selector of ['.decision', '.big']) {
+        const box = await loc(selector).boundingBox()
+        assert(box.y + box.height <= 844, sport + ' ' + selector + ' below phone viewport')
+      }
       const initial = await loc('.big').textContent()
       const rows = await loc('.comparison b').allTextContents()
       assert.equal(rows.length, sport === 'football' ? 3 : 2)
@@ -180,6 +184,13 @@ try {
       assert.equal(await loc('.big').count(), 0)
       assert.equal(await loc('#runner button').count(), 0)
       const played = await loc('#trace ol').textContent()
+      const eventCount = await loc('#trace li b').count()
+      await press('#undo')
+      await ready()
+      assert.equal(await loc('#trace li b').count(), eventCount - 1)
+      await press('#next')
+      assert.equal(await loc('#result').textContent(), terminal)
+      assert.equal(await loc('#trace ol').textContent(), played)
       await press('#replayGame')
       assert.equal(await loc('#result').textContent(), terminal)
       assert.equal(await loc('#trace ol').textContent(), played)
@@ -190,6 +201,10 @@ try {
       await ready()
       assert.equal(await loc('.big').textContent(), initial)
       console.log(sport, pair, 'decision rates', rows.join(' / '), 'final', finalScores.join('-'))
+      await press('[data-option="1"]')
+      await ready()
+      assert((await loc('.big').textContent()).startsWith(rows[1]), sport + ' applied comparison')
+      assert.equal(await loc('.comparison.active b').textContent(), rows[1])
       await press('#sources')
       for (const href of await loc('dialog a').evaluateAll((links) => links.map((a) => a.href))) {
         assert.equal(new URL(href).protocol, 'https:')

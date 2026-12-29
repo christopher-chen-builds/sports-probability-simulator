@@ -20,7 +20,9 @@ Open the loopback address printed by the preview command. The static site in `di
 
 Choose **Basketball → Reset**. The hypothetical final possession uses the [2023–24 regular season](docs/sources.md), Boston on offense at 106–108, 0:05 left in Q4, seed 2024 and 10,000 trials. **Shoot 3** wins 3,905 games, compared with 3,465 for **Shoot 2**. The difference is 4.40 percentage points. The three’s 95% Wilson interval is 38.1–40.0%. That measures Monte Carlo noise only.
 
-Select the matchup to change teams or swap sides. **Edit state** changes the scoreboard. **Adjust** changes the model. The seed button repeats a batch, while **Run again** increments the seed. Play one event or finish a game to open its score trace. Each sport keeps its own session until the page reloads.
+Select the matchup to change teams or swap sides. **Edit state** changes the scoreboard. **Adjust** changes the model. The seed button repeats a batch, while **Run again** increments the seed. Choose a row in **Scenario comparison** to apply that alternative. Tap a margin bar or use the arrows to read the exact outcome count.
+
+Play one event or finish a game to open its score trace. **Undo last play** restores the previous decision and random sequence so you can try a different call. Each sport keeps its own session until the page reloads.
 
 ## How it works
 

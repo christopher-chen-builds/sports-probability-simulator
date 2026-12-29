@@ -17,7 +17,7 @@ import { breaker, deciding, target } from './tennis.ts'
 import { chances } from './football.ts'
 import { icon } from './icons.ts'
 import { surface } from './surface.ts'
-import { label, name, season, note, sources, percent, guidance } from './notes.ts'
+import { name, season, note, sources, percent, guidance } from './notes.ts'
 
 const sports: Sport[] = ['basketball', 'tennis', 'football', 'baseball']
 const titles = ['Basketball', 'Tennis', 'Football', 'Baseball']
@@ -133,15 +133,30 @@ const nextLabel = (s: State) =>
           ? 'play'
           : 'drive'
         : 'possession'
+function badge(s: State, i: number) {
+  const code = {
+    basketball: ['BOS', 'DAL', 'NYK', 'DEN'],
+    football: ['KC', 'PHI', 'BUF', 'BAL'],
+    baseball: ['NYY', 'LAD', 'NYM', 'BAL'],
+    tennis: ['ALC', 'DJO', 'PEG', 'SAB'],
+  }[s.sport][s.ids[i]]
+  return `<svg class="badge" aria-hidden="true" viewBox="0 0 56 60">
+  <path d="M3 10 28 3 53 10V31Q53 45 28 57Q3 45 3 31Z" fill="currentColor" stroke="currentColor" stroke-width="2"/>
+  <path d="M7 13 28 7 49 13V31Q49 43 28 53Q7 43 7 31Z" fill="none" stroke="#12171f" stroke-width="1.5"/>
+  <path d="M16 16H40M22 42H34" stroke="#12171f" stroke-width="2"/>
+  <text x="28" y="36" text-anchor="middle" fill="#0f161d" font-family="Barlow" font-size="20">${code}</text></svg>`
+}
 function board(s: State) {
   const side = (i: number) =>
-    `<div class="team t${i}"><span>${dot(i)}${name(s, i)}</span><b>${score(s, i)}</b></div>`
+    `<div class="team t${i}"><span>${badge(s, i)}<span>${name(s, i)}</span></span><b>${score(s, i)}</b></div>`
   return `<section class="board" aria-label="Game state">
-  <div class="score">${side(0)}<div class="time"><small>${period(s)}</small><strong>${s.result === -1 ? detail(s) : s.result === 2 ? 'Tie' : s.sport === 'tennis' ? 'Sets' : s.result === 3 ? '—' : s.sport === 'baseball' ? 'Runs' : '0:00'}</strong></div>${side(1)}</div>
-  ${surface(s, context(s))}
+  <div class="score ${s.sport}">${side(0)}<div class="time"><small>${period(s)}</small><strong>${s.result === -1 ? detail(s) : s.result === 2 ? 'Tie' : s.sport === 'tennis' ? 'Sets' : s.result === 3 ? '—' : s.sport === 'baseball' ? 'Runs' : '0:00'}</strong></div>${side(1)}</div>
+  <div class="arena ${s.sport}">${surface(s, context(s))}</div>
   <div class="boardFoot"><span>${dot(s.result === -1 ? s.turn : s.result)}${context(s)}</span><div>
   ${s.result === -1 ? button('next', 'Next ' + nextLabel(s), 'next') + button('finish', 'Finish ' + (s.sport === 'tennis' ? 'match' : 'game'), 'fast') : button('replayGame', 'Replay seed', 'reset') + button('back', 'Back to start', 'reset')}
-  </div></div></section>`
+  </div></div>
+  ${a.trace.length && s.result === -1 ? `<div class="latest"><ol>${a.trace.at(-1)}</ol>${button('undo', 'Undo last play', 'reset', 'text')}</div>` : ''}
+  </section>`
 }
 function decision(s: State) {
   if (s.result !== -1) return ''
@@ -187,7 +202,13 @@ function pick() {
 function result() {
   const { s, idx, list, current: t, ref, p, q, delta } = pick()
   if (s.result !== -1)
-    return `<h2>${detail(s)}</h2><p>${name(s, 0)} ${s.score[0]} – ${s.score[1]} ${name(s, 1)}</p><p>${s.result === 3 ? 'No winner at the simulation limit' : s.sport === 'tennis' ? 'Sets won · Last set ' + s.games.join('–') : s.sport === 'football' ? 'End of regulation' : 'Simulated final'} · Seed ${a.seed}</p>`
+    return `<div class="final winner-${s.result}">
+    <div class="eyebrow">${s.result === 3 ? 'Simulation limit' : 'Final result'}</div>
+    <h2>${detail(s)}</h2>
+    <p class="final-score">${name(s, 0)} <strong>${s.score[0]} – ${s.score[1]}</strong> ${name(s, 1)}</p>
+    <p>${s.result === 3 ? 'No winner at the simulation limit' : s.sport === 'tennis' ? 'Sets won · Last set ' + s.games.join('–') : s.sport === 'football' ? 'End of regulation' : 'Simulated final'} · Seed ${a.seed}</p>
+    <h3>Last play</h3><ol>${a.trace.at(-1) ?? ''}</ol>
+    ${button('undo', 'Undo last play', 'reset', 'primary')}</div>`
   if (!t?.n)
     return (
       '<div class="loading">' +
@@ -237,7 +258,7 @@ function result() {
           ? `${action} ${delta >= 0 ? 'raises' : 'lowers'} ${possessive} win chance by <b>${diff} pp</b> vs. ${alt} (${percent(q)}).`
           : 'Set up fourth down to compare going for it, kicking and punting.'
   return `<div class="row"><h2>${who[0]} win probability</h2><button class="plain mini" id="info" aria-label="Explain probability and sampling uncertainty">${icon('info', 18)}</button></div>
-  <div class="big">${percent(p)}${tag}</div>
+  <div class="big">${percent(p).slice(0, -1)}<span class="pct">%</span>${tag}</div>
   <div class="split" role="img" aria-label="${order.map((i) => who[i] + ' ' + shareLabel(i)).join(', ')}">${order.map((i) => `<div class="c${i}" style="width:${(100 * t.counts[i]) / t.n}%"></div>`).join('')}</div>
   <div class="legend">${order
     .map((i) => `<span>${dot(i)}${who[i]} <b>${shareLabel(i)}</b></span>`)
@@ -284,7 +305,7 @@ function distribution() {
   const bars = bins
     .map(
       (n, j) =>
-        `<span class="column" data-summary="${readout(j)}" data-selected="${j === selected}"><i class="c${j > max ? 0 : j === max ? 2 : 1}" style="height:${(100 * n) / peak}%" title="${labelFor(j)} · ${fmt(n)}"></i><small class="${max === 6 && [2, 4, 5].includes(Math.abs(j - max)) ? 'minor' : ''}">${j === 0 || j === max || j === max * 2 || max <= 6 || Math.abs(j - max) % (max === 14 ? 7 : 4) === 0 ? labelFor(j) : ''}</small></span>`,
+        `<span class="column" data-summary="${readout(j)}" data-selected="${j === selected}"><i ${n ? '' : 'hidden'} class="c${j > max ? 0 : j === max ? 2 : 1}" style="height:${(100 * n) / peak}%" title="${labelFor(j)} · ${fmt(n)}"></i><small class="${max === 6 && [2, 4, 5].includes(Math.abs(j - max)) ? 'minor' : ''}">${j === 0 || j === max || j === max * 2 || max <= 6 || Math.abs(j - max) % (max === 14 ? 7 : 4) === 0 ? labelFor(j) : ''}</small></span>`,
     )
     .join('')
   return `<div class="row"><h3>${icon('chart')}Final margin</h3><span>${name(s, 0)} · ${unit[s.sport]}s</span></div>
@@ -332,13 +353,13 @@ function compare() {
     .map(([l], i) => {
       const f = a.stats[i],
         v = percent(f.counts[0] / f.n)
-      return `<div class="comparison ${idx === i ? 'active' : ''}"><span>${l}</span><div><i style="width:${v}"></i></div><b>${v}</b></div>`
+      return `<button type="button" data-option="${i}" aria-pressed="${idx === i}" class="comparison ${idx === i ? 'active' : ''}"><span>${l}</span><span class="track"><i style="width:${v}"></i></span><b>${v}</b>${icon(idx === i ? 'check' : 'arrow', 16)}</button>`
     })
     .join('')}</div><p class="sub">${extra}</p>`
 }
 function history() {
   return `<details id="trace" class="panel" ${a.trace.length ? 'open' : ''}><summary>${icon('trace')}Score trace <span>${a.trace.length} events</span>${icon('down')}</summary>
-  <ol reversed>${a.trace.length ? a.trace.slice().reverse().join('') : '<li>Play the next event or finish a game to follow the score.</li>'}</ol></details>`
+  <ol reversed tabindex="0" aria-label="Score history">${a.trace.length ? a.trace.slice().reverse().join('') : '<li>Play the next event or finish a game to follow the score.</li>'}</ol></details>`
 }
 function update() {
   $('#result').innerHTML = result()
@@ -445,17 +466,34 @@ function resetScene(scene: number) {
   fresh()
   refresh()
 }
+function applyCall(s: State, call: State) {
+  if (call.sport === 'basketball' && s.sport === 'basketball') s.play = call.play
+  if (call.sport === 'football' && s.sport === 'football') s.play = call.play
+  if (call.sport === 'baseball' && s.sport === 'baseball') s.aggressive = call.aggressive
+  if (call.sport === 'tennis' && s.sport === 'tennis') s.second = call.second
+}
+function undo() {
+  if (!a.origin || !a.choices.length) return
+  const last = a.choices.pop()!
+  a.trace.pop()
+  // Replay the retained calls to recover the random stream at the same event.
+  a.state = structuredClone(a.origin)
+  a.r = random(a.seed)
+  for (const call of a.choices) {
+    applyCall(a.state, call)
+    step(a.state, a.r)
+  }
+  applyCall(a.state, last)
+  if (!a.choices.length) a.origin = undefined
+  refresh()
+  $('#next').focus()
+}
 function play(all: boolean, replay: State[] = []) {
   const s = a.state
   if (!a.origin) a.origin = structuredClone(s)
   do {
     const call = replay[a.trace.length]
-    if (call) {
-      if (call.sport === 'basketball' && s.sport === 'basketball') s.play = call.play
-      if (call.sport === 'football' && s.sport === 'football') s.play = call.play
-      if (call.sport === 'baseball' && s.sport === 'baseball') s.aggressive = call.aggressive
-      if (call.sport === 'tennis' && s.sport === 'tennis') s.second = call.second
-    }
+    if (call) applyCall(s, call)
     a.choices.push({ ...s })
     const p = s.turn,
       stamp = period(s) + ' · ' + detail(s)
@@ -702,6 +740,27 @@ document.addEventListener('click', (e) => {
     refresh()
     return
   }
+  if (d.option !== undefined) {
+    const index = Number(d.option)
+    if (index === selection(s)) return
+    const [mode, next] = options(s)[index]
+    // A different out count starts a new situation. Strategy changes keep the trace.
+    if (next.sport === 'baseball' && s.sport === 'baseball' && next.outs !== s.outs) {
+      fresh()
+      a.scene = -1
+    }
+    if (mode === 'Observed') {
+      a.edited = false
+      fresh()
+    }
+    a.state = structuredClone(next)
+    refresh()
+    const target =
+      $<HTMLElement>('.decision button[aria-pressed="true"], .decision input') ?? $('#settings')
+    target.focus({ preventScroll: true })
+    if (target.getBoundingClientRect().top < 0) $('#result').scrollIntoView({ block: 'center' })
+    return
+  }
   if (d.choice !== undefined) {
     const i = +d.choice
     if (s.sport === 'basketball') s.play = (['two', 'three', 'mix'] as const)[i]
@@ -827,6 +886,9 @@ document.addEventListener('click', (e) => {
       break
     case 'finish':
       play(true)
+      break
+    case 'undo':
+      undo()
       break
     case 'back':
     case 'replayGame':
