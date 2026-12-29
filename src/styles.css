@@ -1446,3 +1446,15 @@ fieldset input {
     row-gap: 45px;
   }
 }
+
+@media(max-width:800px) {
+  #info, #settings, #seed, #counts, #restore, #match { min-height:44px }
+  #info { min-width:44px }
+  .margin-reader button { width:44px; min-height:44px; flex-shrink:0 }
+  .margin-reader output { min-width:0; text-align:center }
+  .meta button, .row.sub button { font-size:13px }
+}
+@container(max-width:365px) {
+  .column small { font-size:11px }
+  .margin-reader { gap:5px }
+}
