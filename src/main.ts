@@ -411,7 +411,12 @@ function run(resume = false) {
   worker.onerror = () => {
     if (g === generation) {
       stop()
-      $('#result').textContent = 'Simulation stopped. Reset the scenario to retry.'
+      // Retain only the completed chunks; Resume continues the same seed at their offset.
+      a.paused = true
+      update()
+      const message = 'Simulation interrupted. Resume to retry the remaining runs.'
+      $('#runner').insertAdjacentHTML('beforeend', '<p class="sub">' + message + '</p>')
+      $('#announcement').textContent = message
     }
   }
   worker.onmessage = ({ data }: { data: Stats[] }) => {

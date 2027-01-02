@@ -378,6 +378,24 @@ try {
   await page.waitForFunction(() => document.querySelector('#run')?.textContent === 'Resume')
   assert.match(await loc('#counts').textContent(), /250 simulations/)
   assert.equal(await loc('#run').textContent(), 'Resume')
+  const seedBeforeError = await loc('#seed').textContent()
+  // Interrupt a resumed worker before it can emit another chunk.
+  await page.evaluate(() => {
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      postMessage() {
+        window.Worker = NativeWorker
+        setTimeout(() => this.dispatchEvent(new ErrorEvent('error', {message:'Test interruption'})), 0)
+      }
+    }
+  })
+  await press('#run')
+  await page.waitForFunction(() => document.querySelector('#runner')?.textContent.includes('Simulation interrupted.'))
+  assert.equal(await loc('#run').textContent(), 'Resume')
+  assert.equal(await loc('#seed').textContent(), seedBeforeError)
+  assert.match(await loc('#counts').textContent(), /250 simulations/)
+  assert.equal(await loc('#announcement').textContent(), 'Simulation interrupted. Resume to retry the remaining runs.')
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'run')
   await press('#run')
   await ready()
   const resumed = await loc('.big').textContent()
